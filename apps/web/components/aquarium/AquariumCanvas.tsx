@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, ThreeEvent, useFrame } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, useGLTF } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Boid, BoidParams, createBoids, stepBoids } from "@/lib/boids";
@@ -23,11 +23,23 @@ function FishSchool({
 }) {
   const bounds = useMemo(() => ({ x: 10, y: 6, z: 6 }), []);
   const boidsRef = useRef<Boid[]>(createBoids(count, bounds));
-  const bodyRef = useRef<THREE.InstancedMesh>(null);
-  const tailRef = useRef<THREE.InstancedMesh>(null);
-  const bodyDummy = useMemo(() => new THREE.Object3D(), []);
-  const tailDummy = useMemo(() => new THREE.Object3D(), []);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
   const dirVec = useMemo(() => new THREE.Vector3(), []);
+  const baseForward = useMemo(() => new THREE.Vector3(0, 0, 1), []);
+
+  const { scene } = useGLTF(MODEL_REGISTRY.defaultFish) as { scene: THREE.Object3D };
+
+  const fishGeometry = useMemo(() => {
+    let geo: THREE.BufferGeometry | null = null;
+    scene.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (!geo && (m as any).isMesh && m.geometry) {
+        geo = m.geometry.clone();
+      }
+    });
+    return geo;
+  }, [scene]);
 
   useEffect(() => {
     boidsRef.current = createBoids(count, bounds);
@@ -40,66 +52,51 @@ function FishSchool({
     const next = stepBoids(boidsRef.current, dt, params);
     boidsRef.current = next;
 
-    const body = bodyRef.current;
-    const tail = tailRef.current;
-    if (!body || !tail) return;
+    const inst = meshRef.current;
+    if (!inst) return;
 
     for (let i = 0; i < next.length; i++) {
       const b = next[i];
       const sp = getSpeciesById(i);
 
-      // 方向向量（复用对象，避免每帧new）
       dirVec.set(b.vel.x, b.vel.y, b.vel.z).normalize();
 
-      // body: 胶囊体（更像鱼身）
-      bodyDummy.position.set(b.pos.x, b.pos.y, b.pos.z);
-      bodyDummy.lookAt(bodyDummy.position.clone().add(dirVec));
-      bodyDummy.updateMatrix();
-      body.setMatrixAt(i, bodyDummy.matrix);
+      dummy.position.set(b.pos.x, b.pos.y, b.pos.z);
+      dummy.quaternion.setFromUnitVectors(baseForward, dirVec);
 
-      // tail: 在鱼身后方偏移 + 翻转朝向
-      tailDummy.position.set(
-        b.pos.x - dirVec.x * 0.15,
-        b.pos.y - dirVec.y * 0.15,
-        b.pos.z - dirVec.z * 0.15
-      );
-      tailDummy.lookAt(tailDummy.position.clone().add(dirVec));
-      tailDummy.rotateY(Math.PI);
-      tailDummy.updateMatrix();
-      tail.setMatrixAt(i, tailDummy.matrix);
+      // 小幅按速度缩放，模拟快游时的拉伸感
+      const speedMag = Math.sqrt(b.vel.x * b.vel.x + b.vel.y * b.vel.y + b.vel.z * b.vel.z);
+      const stretch = Math.min(1.2, 0.9 + speedMag * 0.35);
+      dummy.scale.set(0.2, 0.2, 0.2 * stretch);
+
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
 
       const baseColor =
         sp.slug === "walleye" ? "#8ed0ff" : sp.slug === "northern-pike" ? "#b7f58c" : "#ffb38f";
       color.set(i === selectedId ? "#ffd86b" : baseColor);
-      body.setColorAt(i, color);
-      tail.setColorAt(i, color);
+      inst.setColorAt(i, color);
     }
 
-    body.instanceMatrix.needsUpdate = true;
-    tail.instanceMatrix.needsUpdate = true;
-    if (body.instanceColor) body.instanceColor.needsUpdate = true;
-    if (tail.instanceColor) tail.instanceColor.needsUpdate = true;
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
   });
-
-  const seg = quality === "high" ? 10 : 6;
 
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     if (typeof e.instanceId === "number") onPick(e.instanceId);
   };
 
-  return (
-    <group>
-      <instancedMesh ref={bodyRef} args={[undefined, undefined, count]} onPointerDown={onPointerDown}>
-        <capsuleGeometry args={[0.055, 0.18, 4, seg]} />
-        <meshStandardMaterial vertexColors metalness={0.08} roughness={0.45} />
-      </instancedMesh>
+  const fallbackGeometry = useMemo(() => new THREE.ConeGeometry(0.08, 0.28, quality === "high" ? 10 : 6), [quality]);
 
-      <instancedMesh ref={tailRef} args={[undefined, undefined, count]} onPointerDown={onPointerDown}>
-        <coneGeometry args={[0.05, 0.12, 6]} />
-        <meshStandardMaterial vertexColors metalness={0.05} roughness={0.5} />
-      </instancedMesh>
-    </group>
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[fishGeometry ?? fallbackGeometry, undefined, count]}
+      onPointerDown={onPointerDown}
+    >
+      <meshStandardMaterial vertexColors metalness={0.08} roughness={0.45} />
+    </instancedMesh>
   );
 }
 
@@ -151,6 +148,10 @@ export default function AquariumCanvas() {
   );
 
   useEffect(() => {
+    if (selectedFishId !== null && selectedFishId >= count) setSelectedFishId(null);
+  }, [count, selectedFishId]);
+
+  useEffect(() => {
     if (fps < 28 && count > 80) {
       setCount((v) => Math.max(80, v - 20));
       setQuality("low");
@@ -168,6 +169,7 @@ export default function AquariumCanvas() {
           onCreated={() => {
             let last = performance.now();
             let frames = 0;
+            let raf = 0;
             const tick = () => {
               frames++;
               const now = performance.now();
@@ -176,9 +178,10 @@ export default function AquariumCanvas() {
                 frames = 0;
                 last = now;
               }
-              requestAnimationFrame(tick);
+              raf = requestAnimationFrame(tick);
             };
-            requestAnimationFrame(tick);
+            raf = requestAnimationFrame(tick);
+            return () => cancelAnimationFrame(raf);
           }}
         >
           <color attach="background" args={[timeOfDay === "day" ? "#0b1d38" : "#050b16"]} />
@@ -257,3 +260,5 @@ export default function AquariumCanvas() {
     </div>
   );
 }
+
+useGLTF.preload(MODEL_REGISTRY.defaultFish);
