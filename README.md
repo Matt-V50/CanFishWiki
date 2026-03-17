@@ -1,27 +1,19 @@
 # CanFishWiki
 
-面向加拿大休闲钓鱼者的鱼类习性 Wiki 平台（3D 图鉴 + 交互地图 + 习性模拟）。
+WebGL-first 鱼类习性演示项目（Next.js + Three.js/R3F）。
 
-## 项目结构
-
-- `apps/web`：前端（Next.js）
-- `apps/api`：后端（FastAPI）
-- `packages/shared`：共享类型与 schema
-- `docs`：产品与技术文档
-- `scripts`：运维/数据脚本
-
-## 快速开始
+## Local
 
 ```bash
-# Web
 cd apps/web
 npm install
-npm run dev
-
-# API
-cd ../api
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+npm run dev -- -H 0.0.0.0 -p 3000
 ```
+
+## GitHub Pages
+
+本仓库已内置 `.github/workflows/deploy-pages.yml`：
+- push 到 `main/master` 自动构建 `apps/web/out`
+- 自动部署到 GitHub Pages
+
+> 首次需要在 GitHub 仓库 Settings → Pages 选择 `GitHub Actions` 作为 Source。

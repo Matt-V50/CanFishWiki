@@ -9,13 +9,13 @@ export default function HomePage() {
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    fetch("/api/species")
+    fetch("/species.json")
       .then((r) => {
-        if (!r.ok) throw new Error(`API error: ${r.status}`);
+        if (!r.ok) throw new Error(`Data error: ${r.status}`);
         return r.json();
       })
       .then(setSpecies)
-      .catch((e) => setErr(e?.message || "无法连接 API"));
+      .catch((e) => setErr(e?.message || "无法读取 species.json"));
   }, []);
 
   return (
@@ -24,8 +24,8 @@ export default function HomePage() {
       <p>加拿大休闲钓鱼者鱼类习性平台（WebGL MVP）</p>
 
       <section style={{ marginTop: 16, background: "#131b33", borderRadius: 12, padding: 16 }}>
-        <h2 style={{ marginTop: 0 }}>鱼种列表（来自 API）</h2>
-        {err ? <p style={{ color: "#ff8d8d" }}>接口异常：{err}</p> : null}
+        <h2 style={{ marginTop: 0 }}>鱼种列表（静态数据）</h2>
+        {err ? <p style={{ color: "#ff8d8d" }}>数据异常：{err}</p> : null}
         <ul>
           {species.map((s) => (
             <li key={s.slug} style={{ marginBottom: 8 }}>
