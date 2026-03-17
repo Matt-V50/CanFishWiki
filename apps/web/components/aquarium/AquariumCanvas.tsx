@@ -22,8 +22,11 @@ function FishSchool({
 }) {
   const bounds = useMemo(() => ({ x: 10, y: 6, z: 6 }), []);
   const boidsRef = useRef<Boid[]>(createBoids(count, bounds));
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const bodyRef = useRef<THREE.InstancedMesh>(null);
+  const tailRef = useRef<THREE.InstancedMesh>(null);
+  const bodyDummy = useMemo(() => new THREE.Object3D(), []);
+  const tailDummy = useMemo(() => new THREE.Object3D(), []);
+  const dirVec = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
     boidsRef.current = createBoids(count, bounds);
@@ -36,24 +39,45 @@ function FishSchool({
     const next = stepBoids(boidsRef.current, dt, params);
     boidsRef.current = next;
 
-    const inst = meshRef.current;
-    if (!inst) return;
+    const body = bodyRef.current;
+    const tail = tailRef.current;
+    if (!body || !tail) return;
 
     for (let i = 0; i < next.length; i++) {
       const b = next[i];
-      dummy.position.set(b.pos.x, b.pos.y, b.pos.z);
-      const dir = new THREE.Vector3(b.vel.x, b.vel.y, b.vel.z).normalize();
-      dummy.lookAt(dummy.position.clone().add(dir));
-      dummy.updateMatrix();
-      inst.setMatrixAt(i, dummy.matrix);
-
       const sp = getSpeciesById(i);
-      const baseColor = sp.slug === "walleye" ? "#8ed0ff" : sp.slug === "northern-pike" ? "#b7f58c" : "#ffb38f";
+
+      // 方向向量（复用对象，避免每帧new）
+      dirVec.set(b.vel.x, b.vel.y, b.vel.z).normalize();
+
+      // body: 胶囊体（更像鱼身）
+      bodyDummy.position.set(b.pos.x, b.pos.y, b.pos.z);
+      bodyDummy.lookAt(bodyDummy.position.clone().add(dirVec));
+      bodyDummy.updateMatrix();
+      body.setMatrixAt(i, bodyDummy.matrix);
+
+      // tail: 在鱼身后方偏移 + 翻转朝向
+      tailDummy.position.set(
+        b.pos.x - dirVec.x * 0.15,
+        b.pos.y - dirVec.y * 0.15,
+        b.pos.z - dirVec.z * 0.15
+      );
+      tailDummy.lookAt(tailDummy.position.clone().add(dirVec));
+      tailDummy.rotateY(Math.PI);
+      tailDummy.updateMatrix();
+      tail.setMatrixAt(i, tailDummy.matrix);
+
+      const baseColor =
+        sp.slug === "walleye" ? "#8ed0ff" : sp.slug === "northern-pike" ? "#b7f58c" : "#ffb38f";
       color.set(i === selectedId ? "#ffd86b" : baseColor);
-      inst.setColorAt(i, color);
+      body.setColorAt(i, color);
+      tail.setColorAt(i, color);
     }
-    inst.instanceMatrix.needsUpdate = true;
-    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+
+    body.instanceMatrix.needsUpdate = true;
+    tail.instanceMatrix.needsUpdate = true;
+    if (body.instanceColor) body.instanceColor.needsUpdate = true;
+    if (tail.instanceColor) tail.instanceColor.needsUpdate = true;
   });
 
   const seg = quality === "high" ? 10 : 6;
@@ -64,10 +88,17 @@ function FishSchool({
   };
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, count]} onPointerDown={onPointerDown}>
-      <coneGeometry args={[0.08, 0.28, seg]} />
-      <meshStandardMaterial vertexColors metalness={0.05} roughness={0.5} />
-    </instancedMesh>
+    <group>
+      <instancedMesh ref={bodyRef} args={[undefined, undefined, count]} onPointerDown={onPointerDown}>
+        <capsuleGeometry args={[0.055, 0.18, 4, seg]} />
+        <meshStandardMaterial vertexColors metalness={0.08} roughness={0.45} />
+      </instancedMesh>
+
+      <instancedMesh ref={tailRef} args={[undefined, undefined, count]} onPointerDown={onPointerDown}>
+        <coneGeometry args={[0.05, 0.12, 6]} />
+        <meshStandardMaterial vertexColors metalness={0.05} roughness={0.5} />
+      </instancedMesh>
+    </group>
   );
 }
 
