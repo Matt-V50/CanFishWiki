@@ -1,5 +1,22 @@
 export const MODEL_REGISTRY = {
-  defaultFish: "/models/fish-poly.glb",
+  defaultFish: "/models/fish-poly.glb", // local fallback (currently active)
+  targets: {
+    carp: {
+      uid: "c93d3091110a4ae2aed67a2063e84b03",
+      viewerUrl: "https://sketchfab.com/3d-models/none-c93d3091110a4ae2aed67a2063e84b03",
+      license: "CC0 Public Domain",
+    },
+    goatfish: {
+      uid: "7bcab613023c4ecb94a0d25ce3dac6e5",
+      viewerUrl: "https://sketchfab.com/3d-models/none-7bcab613023c4ecb94a0d25ce3dac6e5",
+      license: "CC0 Public Domain",
+    },
+    stripey: {
+      uid: "32e3ef9d5ea24bd3a05a282416f9baac",
+      viewerUrl: "https://sketchfab.com/3d-models/none-32e3ef9d5ea24bd3a05a282416f9baac",
+      license: "CC0 Public Domain",
+    },
+  },
   species: {
     walleye: "/models/fish-poly.glb",
     "northern-pike": "/models/fish-poly.glb",
