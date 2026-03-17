@@ -1,5 +1,5 @@
 export const MODEL_REGISTRY = {
-  defaultFish: "/models/fish-poly.glb", // local fallback (currently active)
+  defaultFish: "/models/cc0___carp_cyprinus_carpio.glb", // local fallback (currently active)
   targets: {
     carp: {
       uid: "c93d3091110a4ae2aed67a2063e84b03",
@@ -18,9 +18,9 @@ export const MODEL_REGISTRY = {
     },
   },
   species: {
-    walleye: "/models/fish-poly.glb",
-    "northern-pike": "/models/fish-poly.glb",
-    "largemouth-bass": "/models/fish-poly.glb",
+    walleye: "/models/cc0___carp_cyprinus_carpio.glb",
+    "northern-pike": "/models/cc0___carp_cyprinus_carpio.glb",
+    "largemouth-bass": "/models/cc0___carp_cyprinus_carpio.glb",
   },
 } as const;
 
