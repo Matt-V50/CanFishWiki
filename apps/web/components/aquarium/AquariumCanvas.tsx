@@ -5,31 +5,17 @@ import { OrbitControls } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Boid, BoidParams, createBoids, stepBoids } from "@/lib/boids";
-
-type SpeciesLite = {
-  slug: string;
-  name: string;
-  seasonPeak: string;
-  habitat: string;
-};
-
-const SPECIES_POOL: SpeciesLite[] = [
-  { slug: "walleye", name: "Walleye", seasonPeak: "春秋", habitat: "深水岩礁/水草边缘" },
-  { slug: "northern-pike", name: "Northern Pike", seasonPeak: "春季", habitat: "浅水水草区" },
-  { slug: "largemouth-bass", name: "Largemouth Bass", seasonPeak: "夏季", habitat: "暖浅水沉木区" },
-];
+import { getSpeciesById, getSpeciesBySlug, SPECIES_PROFILES } from "@/lib/speciesProfiles";
 
 function FishSchool({
   count,
-  baseSpeed,
-  behaviorBias,
+  params,
   quality,
   onPick,
   selectedId,
 }: {
   count: number;
-  baseSpeed: number;
-  behaviorBias: number;
+  params: BoidParams;
   quality: "high" | "low";
   onPick: (id: number) => void;
   selectedId: number | null;
@@ -42,19 +28,6 @@ function FishSchool({
   useEffect(() => {
     boidsRef.current = createBoids(count, bounds);
   }, [count, bounds]);
-
-  const params: BoidParams = useMemo(
-    () => ({
-      maxSpeed: baseSpeed,
-      neighborRadius: 1.2,
-      separationDistance: 0.45,
-      alignWeight: 0.45 + behaviorBias * 0.2,
-      cohesionWeight: 0.35 + behaviorBias * 0.15,
-      separationWeight: 0.85 - behaviorBias * 0.2,
-      bounds,
-    }),
-    [baseSpeed, behaviorBias, bounds]
-  );
 
   const color = useMemo(() => new THREE.Color(), []);
 
@@ -74,8 +47,9 @@ function FishSchool({
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
 
-      // selected fish highlight
-      color.set(i === selectedId ? "#ffcc66" : "#7ec8ff");
+      const sp = getSpeciesById(i);
+      const baseColor = sp.slug === "walleye" ? "#8ed0ff" : sp.slug === "northern-pike" ? "#b7f58c" : "#ffb38f";
+      color.set(i === selectedId ? "#ffd86b" : baseColor);
       inst.setColorAt(i, color);
     }
     inst.instanceMatrix.needsUpdate = true;
@@ -101,13 +75,7 @@ function Tank() {
   return (
     <mesh>
       <boxGeometry args={[10, 6, 6]} />
-      <meshPhysicalMaterial
-        color="#77bdfb"
-        transparent
-        opacity={0.1}
-        transmission={0.85}
-        roughness={0.15}
-      />
+      <meshPhysicalMaterial color="#77bdfb" transparent opacity={0.1} transmission={0.85} roughness={0.15} />
     </mesh>
   );
 }
@@ -121,10 +89,6 @@ function WaterFloor() {
   );
 }
 
-function deriveSpeciesById(id: number): SpeciesLite {
-  return SPECIES_POOL[id % SPECIES_POOL.length];
-}
-
 export default function AquariumCanvas() {
   const [count, setCount] = useState(80);
   const [speed, setSpeed] = useState(1.1);
@@ -133,14 +97,27 @@ export default function AquariumCanvas() {
   const [quality, setQuality] = useState<"high" | "low">("high");
   const [selectedFishId, setSelectedFishId] = useState<number | null>(null);
   const [fps, setFps] = useState(60);
+  const [dominantSpeciesSlug, setDominantSpeciesSlug] = useState("walleye");
 
+  const dominant = getSpeciesBySlug(dominantSpeciesSlug);
   const speedFactor = timeOfDay === "night" ? 1.15 : 1;
   const tempFactor = waterTemp < 8 ? 0.75 : waterTemp > 20 ? 0.85 : 1;
-  const finalSpeed = speed * speedFactor * tempFactor;
-
+  const finalSpeed = speed * speedFactor * tempFactor * dominant.sim.maxSpeedBase;
   const behaviorBias = Math.max(0, Math.min(1, (waterTemp - 6) / 14)) * (timeOfDay === "day" ? 1 : 0.8);
 
-  // soft auto-throttle by FPS
+  const params: BoidParams = useMemo(
+    () => ({
+      maxSpeed: finalSpeed,
+      neighborRadius: dominant.sim.neighborRadius,
+      separationDistance: dominant.sim.separationDistance,
+      alignWeight: dominant.sim.alignWeight + behaviorBias * 0.15,
+      cohesionWeight: dominant.sim.cohesionWeight + behaviorBias * 0.1,
+      separationWeight: dominant.sim.separationWeight - behaviorBias * 0.08,
+      bounds: { x: 10, y: 6, z: 6 },
+    }),
+    [finalSpeed, dominant, behaviorBias]
+  );
+
   useEffect(() => {
     if (fps < 28 && count > 80) {
       setCount((v) => Math.max(80, v - 20));
@@ -148,7 +125,7 @@ export default function AquariumCanvas() {
     }
   }, [fps, count]);
 
-  const selectedSpecies = selectedFishId === null ? null : deriveSpeciesById(selectedFishId);
+  const selectedSpecies = selectedFishId === null ? null : getSpeciesById(selectedFishId);
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: 16, marginTop: 20 }}>
@@ -177,14 +154,7 @@ export default function AquariumCanvas() {
           <directionalLight position={[6, 8, 5]} intensity={timeOfDay === "day" ? 1.1 : 0.6} />
           <Tank />
           <WaterFloor />
-          <FishSchool
-            count={count}
-            baseSpeed={finalSpeed}
-            behaviorBias={behaviorBias}
-            quality={quality}
-            onPick={setSelectedFishId}
-            selectedId={selectedFishId}
-          />
+          <FishSchool count={count} params={params} quality={quality} onPick={setSelectedFishId} selectedId={selectedFishId} />
           <OrbitControls enablePan={false} />
         </Canvas>
 
@@ -195,83 +165,43 @@ export default function AquariumCanvas() {
 
       <aside style={{ background: "#131b33", borderRadius: 12, padding: 14 }}>
         <h3 style={{ marginTop: 0 }}>仿真控制</h3>
+
+        <label style={{ display: "block", marginBottom: 12 }}>
+          主导鱼种
+          <select
+            value={dominantSpeciesSlug}
+            onChange={(e) => setDominantSpeciesSlug(e.target.value)}
+            style={{ width: "100%", marginTop: 6, padding: 8, borderRadius: 8, background: "#0f1730", color: "#fff", border: "1px solid #2a3c70" }}
+          >
+            {SPECIES_PROFILES.map((s) => (
+              <option key={s.slug} value={s.slug}>{s.name}</option>
+            ))}
+          </select>
+        </label>
+
         <label style={{ display: "block", marginBottom: 12 }}>
           鱼群数量：{count}
-          <input
-            type="range"
-            min={20}
-            max={220}
-            step={10}
-            value={count}
-            onChange={(e) => setCount(Number(e.target.value))}
-            style={{ width: "100%" }}
-          />
+          <input type="range" min={20} max={220} step={10} value={count} onChange={(e) => setCount(Number(e.target.value))} style={{ width: "100%" }} />
         </label>
 
         <label style={{ display: "block", marginBottom: 12 }}>
           基础游速：{speed.toFixed(1)}
-          <input
-            type="range"
-            min={0.4}
-            max={2.2}
-            step={0.1}
-            value={speed}
-            onChange={(e) => setSpeed(Number(e.target.value))}
-            style={{ width: "100%" }}
-          />
+          <input type="range" min={0.4} max={2.2} step={0.1} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} style={{ width: "100%" }} />
         </label>
 
         <label style={{ display: "block", marginBottom: 12 }}>
           水温：{waterTemp}℃
-          <input
-            type="range"
-            min={2}
-            max={26}
-            step={1}
-            value={waterTemp}
-            onChange={(e) => setWaterTemp(Number(e.target.value))}
-            style={{ width: "100%" }}
-          />
+          <input type="range" min={2} max={26} step={1} value={waterTemp} onChange={(e) => setWaterTemp(Number(e.target.value))} style={{ width: "100%" }} />
         </label>
 
         <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          <button
-            onClick={() => setTimeOfDay("day")}
-            style={{
-              flex: 1,
-              background: timeOfDay === "day" ? "#3a70ff" : "#253152",
-              color: "#fff",
-              border: 0,
-              borderRadius: 8,
-              padding: "8px 10px",
-              cursor: "pointer",
-            }}
-          >
-            白天
-          </button>
-          <button
-            onClick={() => setTimeOfDay("night")}
-            style={{
-              flex: 1,
-              background: timeOfDay === "night" ? "#3a70ff" : "#253152",
-              color: "#fff",
-              border: 0,
-              borderRadius: 8,
-              padding: "8px 10px",
-              cursor: "pointer",
-            }}
-          >
-            夜晚
-          </button>
+          <button onClick={() => setTimeOfDay("day")} style={{ flex: 1, background: timeOfDay === "day" ? "#3a70ff" : "#253152", color: "#fff", border: 0, borderRadius: 8, padding: "8px 10px", cursor: "pointer" }}>白天</button>
+          <button onClick={() => setTimeOfDay("night")} style={{ flex: 1, background: timeOfDay === "night" ? "#3a70ff" : "#253152", color: "#fff", border: 0, borderRadius: 8, padding: "8px 10px", cursor: "pointer" }}>夜晚</button>
         </div>
 
         <label style={{ display: "block", marginBottom: 12 }}>
           渲染质量
-          <select
-            value={quality}
-            onChange={(e) => setQuality(e.target.value as "high" | "low")}
-            style={{ width: "100%", marginTop: 6, padding: 8, borderRadius: 8, background: "#0f1730", color: "#fff", border: "1px solid #2a3c70" }}
-          >
+          <select value={quality} onChange={(e) => setQuality(e.target.value as "high" | "low")} style={{ width: "100%", marginTop: 6, padding: 8, borderRadius: 8, background: "#0f1730", color: "#fff", border: "1px solid #2a3c70" }}>
             <option value="high">高（画质优先）</option>
             <option value="low">低（性能优先）</option>
           </select>
@@ -285,13 +215,11 @@ export default function AquariumCanvas() {
             <p style={{ margin: "4px 0", opacity: 0.85 }}>栖息：{selectedSpecies.habitat}</p>
           </div>
         ) : (
-          <p style={{ opacity: 0.8, fontSize: 13, marginBottom: 0 }}>
-            点击鱼群中的任意鱼体可查看习性卡片。
-          </p>
+          <p style={{ opacity: 0.8, fontSize: 13, marginBottom: 0 }}>点击鱼群中的任意鱼体可查看习性卡片。</p>
         )}
 
         <p style={{ opacity: 0.8, fontSize: 13, marginTop: 12, marginBottom: 0 }}>
-          当前速度系数：{finalSpeed.toFixed(2)}（受时段与水温影响）
+          当前主导鱼种：{dominant.name} · 速度系数：{finalSpeed.toFixed(2)}
         </p>
       </aside>
     </div>
