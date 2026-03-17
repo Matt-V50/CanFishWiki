@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Boid, BoidParams, createBoids, stepBoids } from "@/lib/boids";
 import { getSpeciesById, getSpeciesBySlug, SPECIES_PROFILES } from "@/lib/speciesProfiles";
+import { MODEL_REGISTRY } from "@/lib/modelRegistry";
 
 function FishSchool({
   count,
@@ -250,7 +251,7 @@ export default function AquariumCanvas() {
         )}
 
         <p style={{ opacity: 0.8, fontSize: 13, marginTop: 12, marginBottom: 0 }}>
-          当前主导鱼种：{dominant.name} · 速度系数：{finalSpeed.toFixed(2)}
+          当前主导鱼种：{dominant.name} · 速度系数：{finalSpeed.toFixed(2)} · 模型来源：{MODEL_REGISTRY.defaultFish}
         </p>
       </aside>
     </div>
