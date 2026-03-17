@@ -34,18 +34,27 @@ function FishSchool({
     let geo: THREE.BufferGeometry | null = null;
     scene.traverse((obj) => {
       const m = obj as THREE.Mesh;
-      if (!geo && (m as any).isMesh && m.geometry) {
-        geo = m.geometry.clone();
-      }
+      if (!geo && (m as any).isMesh && m.geometry) geo = m.geometry.clone();
     });
     return geo;
+  }, [scene]);
+
+  const fishMaterial = useMemo(() => {
+    let mat: THREE.Material | null = null;
+    scene.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (!mat && (m as any).isMesh && m.material) {
+        const src = Array.isArray(m.material) ? m.material[0] : m.material;
+        mat = (src as THREE.Material).clone();
+      }
+    });
+    if (!mat) mat = new THREE.MeshStandardMaterial({ color: '#9fd8ff', metalness: 0.05, roughness: 0.6 });
+    return mat;
   }, [scene]);
 
   useEffect(() => {
     boidsRef.current = createBoids(count, bounds);
   }, [count, bounds]);
-
-  const color = useMemo(() => new THREE.Color(), []);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.033);
@@ -57,29 +66,23 @@ function FishSchool({
 
     for (let i = 0; i < next.length; i++) {
       const b = next[i];
-      const sp = getSpeciesById(i);
-
       dirVec.set(b.vel.x, b.vel.y, b.vel.z).normalize();
 
       dummy.position.set(b.pos.x, b.pos.y, b.pos.z);
       dummy.quaternion.setFromUnitVectors(baseForward, dirVec);
 
-      // 小幅按速度缩放，模拟快游时的拉伸感
       const speedMag = Math.sqrt(b.vel.x * b.vel.x + b.vel.y * b.vel.y + b.vel.z * b.vel.z);
       const stretch = Math.min(1.2, 0.9 + speedMag * 0.35);
-      dummy.scale.set(0.2, 0.2, 0.2 * stretch);
+
+      // 用尺度高亮替代颜色高亮（保留贴图材质）
+      const selectedBoost = i === selectedId ? 1.35 : 1.0;
+      dummy.scale.set(0.2 * selectedBoost, 0.2 * selectedBoost, 0.2 * stretch * selectedBoost);
 
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
-
-      const baseColor =
-        sp.slug === "walleye" ? "#8ed0ff" : sp.slug === "northern-pike" ? "#b7f58c" : "#ffb38f";
-      color.set(i === selectedId ? "#ffd86b" : baseColor);
-      inst.setColorAt(i, color);
     }
 
     inst.instanceMatrix.needsUpdate = true;
-    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
   });
 
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
@@ -92,11 +95,9 @@ function FishSchool({
   return (
     <instancedMesh
       ref={meshRef}
-      args={[fishGeometry ?? fallbackGeometry, undefined, count]}
+      args={[fishGeometry ?? fallbackGeometry, fishMaterial, count]}
       onPointerDown={onPointerDown}
-    >
-      <meshStandardMaterial vertexColors metalness={0.08} roughness={0.45} />
-    </instancedMesh>
+    />
   );
 }
 
