@@ -1,13 +1,21 @@
-import { fetchSpecies } from "@/lib/api";
+"use client";
 
-export default async function HomePage() {
-  let species = [] as Awaited<ReturnType<typeof fetchSpecies>>;
-  let err = "";
-  try {
-    species = await fetchSpecies();
-  } catch (e: any) {
-    err = e?.message || "无法连接 API";
-  }
+import { useEffect, useState } from "react";
+import type { Species } from "@/lib/api";
+
+export default function HomePage() {
+  const [species, setSpecies] = useState<Species[]>([]);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    fetch('/api/species')
+      .then((r) => {
+        if (!r.ok) throw new Error(`API error: ${r.status}`);
+        return r.json();
+      })
+      .then(setSpecies)
+      .catch((e) => setErr(e?.message || "无法连接 API"));
+  }, []);
 
   return (
     <main style={{ maxWidth: 980, margin: "0 auto", padding: "32px 20px" }}>
