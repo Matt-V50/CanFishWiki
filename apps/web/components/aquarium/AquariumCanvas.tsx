@@ -31,12 +31,20 @@ function FishSchool({
   const { scene } = useGLTF(MODEL_REGISTRY.defaultFish) as { scene: THREE.Object3D };
 
   const fishGeometry = useMemo(() => {
-    let geo: THREE.BufferGeometry | null = null;
+    let best: { geo: THREE.BufferGeometry; score: number } | null = null;
     scene.traverse((obj) => {
       const m = obj as THREE.Mesh;
-      if (!geo && (m as any).isMesh && m.geometry) geo = m.geometry.clone();
+      if (!(m as any).isMesh || !m.geometry) return;
+      const name = (m.name || '').toLowerCase();
+      // 跳过明显的容器/辅助几何
+      if (name.includes('cube') || name.includes('box') || name.includes('plane') || name.includes('helper')) return;
+      const attr = m.geometry.getAttribute('position');
+      const score = attr ? attr.count : 0;
+      if (!best || score > best.score) {
+        best = { geo: m.geometry.clone(), score };
+      }
     });
-    return geo;
+    return best?.geo ?? null;
   }, [scene]);
 
   const fishMaterial = useMemo(() => {
