@@ -83,8 +83,9 @@ function FishSchool({
       const stretch = Math.min(1.2, 0.9 + speedMag * 0.35);
 
       // 用尺度高亮替代颜色高亮（保留贴图材质）
-      const selectedBoost = i === selectedId ? 1.35 : 1.0;
-      dummy.scale.set(0.2 * selectedBoost, 0.2 * selectedBoost, 0.2 * stretch * selectedBoost);
+      const selectedBoost = i === selectedId ? 1.2 : 1.0;
+      const s = baseModelScale * selectedBoost;
+      dummy.scale.set(s, s, s * stretch);
 
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
@@ -99,6 +100,16 @@ function FishSchool({
   };
 
   const fallbackGeometry = useMemo(() => new THREE.ConeGeometry(0.08, 0.28, quality === "high" ? 10 : 6), [quality]);
+
+  const baseModelScale = useMemo(() => {
+    const g = fishGeometry ?? fallbackGeometry;
+    const box = new THREE.Box3().setFromBufferAttribute(g.getAttribute("position") as THREE.BufferAttribute);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const longest = Math.max(size.x || 0, size.y || 0, size.z || 0, 1e-6);
+    // 目标鱼体最长边约 0.32（世界单位）
+    return 0.32 / longest;
+  }, [fishGeometry, fallbackGeometry]);
 
   return (
     <instancedMesh
