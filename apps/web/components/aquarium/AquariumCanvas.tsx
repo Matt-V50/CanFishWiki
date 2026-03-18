@@ -37,7 +37,8 @@ function FishSchool({
   const { scene } = useGLTF(MODEL_REGISTRY.defaultFish) as { scene: THREE.Object3D };
 
   const fishGeometry = useMemo(() => {
-    let best: { geo: THREE.BufferGeometry; score: number } | null = null;
+    let bestGeo: THREE.BufferGeometry | null = null;
+    let bestScore = -1;
     scene.traverse((obj) => {
       const m = obj as THREE.Mesh;
       if (!(m as any).isMesh || !m.geometry) return;
@@ -46,11 +47,12 @@ function FishSchool({
       if (name.includes('cube') || name.includes('box') || name.includes('plane') || name.includes('helper')) return;
       const attr = m.geometry.getAttribute('position');
       const score = attr ? attr.count : 0;
-      if (!best || score > best.score) {
-        best = { geo: m.geometry.clone(), score };
+      if (score > bestScore) {
+        bestGeo = m.geometry.clone();
+        bestScore = score;
       }
     });
-    return best?.geo ?? null;
+    return bestGeo;
   }, [scene]);
 
   const fishMaterial = useMemo(() => {
