@@ -14,12 +14,18 @@ function FishSchool({
   quality,
   onPick,
   selectedId,
+  depthTargetY,
+  depthStiffness,
+  verticalDamping,
 }: {
   count: number;
   params: BoidParams;
   quality: "high" | "low";
   onPick: (id: number) => void;
   selectedId: number | null;
+  depthTargetY: number;
+  depthStiffness: number;
+  verticalDamping: number;
 }) {
   const bounds = useMemo(() => ({ x: 10, y: 6, z: 6 }), []);
   const boidsRef = useRef<Boid[]>(createBoids(count, bounds));
@@ -66,7 +72,19 @@ function FishSchool({
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.033);
-    const next = stepBoids(boidsRef.current, dt, params);
+    const nextRaw = stepBoids(boidsRef.current, dt, params);
+
+    // 习性：深度层偏好 + 垂直阻尼（避免“鸟群感”）
+    const next = nextRaw.map((b) => {
+      const yErr = depthTargetY - b.pos.y;
+      const vy = (b.vel.y * verticalDamping) + yErr * depthStiffness * dt;
+      return {
+        ...b,
+        vel: { ...b.vel, y: vy },
+        pos: { ...b.pos, y: b.pos.y + vy * dt },
+      };
+    });
+
     boidsRef.current = next;
 
     const inst = meshRef.current;
@@ -74,7 +92,8 @@ function FishSchool({
 
     for (let i = 0; i < next.length; i++) {
       const b = next[i];
-      dirVec.set(b.vel.x, b.vel.y, b.vel.z).normalize();
+      // 水平朝向优先：保留少量垂直分量，避免“鸟群俯仰”
+      dirVec.set(b.vel.x, b.vel.y * 0.25, b.vel.z).normalize();
 
       dummy.position.set(b.pos.x, b.pos.y, b.pos.z);
       dummy.quaternion.setFromUnitVectors(baseForward, dirVec);
@@ -159,9 +178,9 @@ export default function AquariumCanvas() {
       maxSpeed: finalSpeed,
       neighborRadius: dominant.sim.neighborRadius,
       separationDistance: dominant.sim.separationDistance,
-      alignWeight: dominant.sim.alignWeight + behaviorBias * 0.15,
-      cohesionWeight: dominant.sim.cohesionWeight + behaviorBias * 0.1,
-      separationWeight: dominant.sim.separationWeight - behaviorBias * 0.08,
+      alignWeight: dominant.sim.alignWeight + behaviorBias * 0.08,
+      cohesionWeight: dominant.sim.cohesionWeight + behaviorBias * 0.05,
+      separationWeight: dominant.sim.separationWeight + 0.12 - behaviorBias * 0.03,
       bounds: { x: 10, y: 6, z: 6 },
     }),
     [finalSpeed, dominant, behaviorBias]
@@ -209,7 +228,16 @@ export default function AquariumCanvas() {
           <directionalLight position={[6, 8, 5]} intensity={timeOfDay === "day" ? 1.1 : 0.6} />
           <Tank />
           <WaterFloor />
-          <FishSchool count={count} params={params} quality={quality} onPick={setSelectedFishId} selectedId={selectedFishId} />
+          <FishSchool
+            count={count}
+            params={params}
+            quality={quality}
+            onPick={setSelectedFishId}
+            selectedId={selectedFishId}
+            depthTargetY={dominant.sim.depthTargetY}
+            depthStiffness={dominant.sim.depthStiffness}
+            verticalDamping={dominant.sim.verticalDamping}
+          />
           <OrbitControls enablePan={false} />
         </Canvas>
 
@@ -274,7 +302,10 @@ export default function AquariumCanvas() {
         )}
 
         <p style={{ opacity: 0.8, fontSize: 13, marginTop: 12, marginBottom: 0 }}>
-          当前主导鱼种：{dominant.name} · 速度系数：{finalSpeed.toFixed(2)} · 模型来源：{MODEL_REGISTRY.defaultFish}
+          当前主导鱼种：{dominant.name} · 速度系数：{finalSpeed.toFixed(2)} · 目标水层Y：{dominant.sim.depthTargetY}
+        </p>
+        <p style={{ opacity: 0.7, fontSize: 12, marginTop: 6, marginBottom: 0 }}>
+          模型来源：{MODEL_REGISTRY.defaultFish}
         </p>
       </aside>
     </div>

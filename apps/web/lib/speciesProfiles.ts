@@ -10,6 +10,9 @@ export type SpeciesProfile = {
     alignWeight: number;
     cohesionWeight: number;
     separationWeight: number;
+    depthTargetY: number;      // 目标水层（Y轴）
+    depthStiffness: number;    // 回层力度
+    verticalDamping: number;   // 垂直速度阻尼
   };
 };
 
@@ -26,6 +29,9 @@ export const SPECIES_PROFILES: SpeciesProfile[] = [
       alignWeight: 0.5,
       cohesionWeight: 0.35,
       separationWeight: 0.8,
+      depthTargetY: -1.1,
+      depthStiffness: 0.9,
+      verticalDamping: 0.88,
     },
   },
   {
@@ -40,6 +46,9 @@ export const SPECIES_PROFILES: SpeciesProfile[] = [
       alignWeight: 0.35,
       cohesionWeight: 0.28,
       separationWeight: 1.05,
+      depthTargetY: -0.6,
+      depthStiffness: 1.0,
+      verticalDamping: 0.86,
     },
   },
   {
@@ -54,6 +63,9 @@ export const SPECIES_PROFILES: SpeciesProfile[] = [
       alignWeight: 0.45,
       cohesionWeight: 0.4,
       separationWeight: 0.85,
+      depthTargetY: -0.9,
+      depthStiffness: 0.95,
+      verticalDamping: 0.87,
     },
   },
 ];
