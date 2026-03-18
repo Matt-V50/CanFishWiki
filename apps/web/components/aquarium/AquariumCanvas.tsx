@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, ThreeEvent, useFrame } from "@react-three/fiber";
-import { OrbitControls, useGLTF } from "@react-three/drei";
+import { useGLTF } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Boid, BoidParams, createBoids, stepBoids } from "@/lib/boids";
@@ -201,9 +201,9 @@ export default function AquariumCanvas() {
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: 16, marginTop: 20 }}>
-      <div style={{ height: 500, borderRadius: 14, overflow: "hidden", border: "1px solid #2b3a66", position: "relative" }}>
+      <div style={{ height: 500, borderRadius: 14, overflow: "hidden", border: "1px solid #2b3a66", position: "relative", userSelect: "none" }}>
         <Canvas
-          camera={{ position: [0, 2, 12], fov: 45 }}
+          camera={{ position: [0, 0.2, 11], fov: 42 }}
           dpr={quality === "high" ? [1, 1.5] : [1, 1.2]}
           onCreated={() => {
             let last = performance.now();
@@ -238,11 +238,13 @@ export default function AquariumCanvas() {
             depthStiffness={dominant.sim.depthStiffness}
             verticalDamping={dominant.sim.verticalDamping}
           />
-          <OrbitControls enablePan={false} />
         </Canvas>
 
         <div style={{ position: "absolute", top: 10, left: 10, padding: "4px 8px", fontSize: 12, borderRadius: 8, background: "rgba(0,0,0,.45)", color: "#d8e6ff" }}>
           FPS: {fps} · Quality: {quality}
+        </div>
+        <div style={{ position: "absolute", top: 10, right: 10, padding: "4px 8px", fontSize: 12, borderRadius: 8, background: "rgba(0,0,0,.35)", color: "#d8e6ff" }}>
+          Aquarium Mode · Front View
         </div>
       </div>
 
