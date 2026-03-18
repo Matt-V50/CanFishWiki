@@ -1,9 +1,25 @@
+# Node / Next
 node_modules/
 .next/
+apps/web/out/
+
+# Env
 .env
 .env.*
+
+# Python
 __pycache__/
 *.pyc
 .venv/
-dist/
+
+# OS
 .DS_Store
+
+# Large binary assets (ignore all glb/gltf by default)
+*.glb
+*.gltf
+*.bin
+
+# Keep docs and source controlled; put runtime models under public/models (ignored)
+apps/web/public/models/
+!apps/web/public/models/.gitkeep
